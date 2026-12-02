@@ -1,636 +1,639 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Veranstaltungen BeKiGeKi</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-:root { --accent:#009ee3; --muted:#64748b; --line:#e2e8f0;
-        --wMap:36%; --wMonth:22%; --hTop:430px; --hMid:450px; }
-* { box-sizing:border-box; }
-body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:#0f172a; background:#f8fafc; }
-header { padding:12px 18px; background:#fff; border-bottom:1px solid var(--line); }
-header h1 { margin:0; font-size:18px; }
-header p { margin:4px 0 0; font-size:12px; color:var(--muted); }
-.banner { background:#fef3c7; color:#92400e; padding:6px 18px; font-size:12px; display:none; line-height:1.5; }
-.banner code { background:#fde68a; padding:0 3px; border-radius:3px; }
-.layout { display:grid; grid-template-columns:270px minmax(0,1fr); gap:12px; padding:12px; align-items:start; }
-.panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
-.controls label { display:block; font-size:12px; font-weight:600; margin:12px 0 4px; }
-.controls select { width:100%; padding:5px; font-size:13px; }
-.controls button { margin-top:12px; padding:6px 10px; font-size:12px; cursor:pointer; }
-.kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
-.kpi { background:#f1f5f9; border-radius:6px; padding:8px 10px; }
-.kpi b { display:block; font-size:17px; }
-.kpi span { font-size:11px; color:var(--muted); }
-.status { font-size:11px; color:var(--muted); margin-top:10px; line-height:1.4; }
-.note { font-size:10.5px; color:var(--muted); margin-top:10px; line-height:1.4; }
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Veranstaltungen BeKiGeKi</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+      :root { --accent:#009ee3; --muted:#64748b; --line:#e2e8f0;
+              --wMap:36%; --wMid:26%; --hTop:520px; --hMid:450px; }
+      * { box-sizing:border-box; }
+      body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:#0f172a; background:#f8fafc; }
+      header { padding:12px 18px; background:#fff; border-bottom:1px solid var(--line); }
+      header h1 { margin:0; font-size:18px; }
+      header p { margin:4px 0 0; font-size:12px; color:var(--muted); }
+      .banner { background:#fef3c7; color:#92400e; padding:6px 18px; font-size:12px; display:none; line-height:1.5; }
+      .banner code { background:#fde68a; padding:0 3px; border-radius:3px; }
+      .layout { display:grid; grid-template-columns:270px minmax(0,1fr); gap:12px; padding:12px; align-items:start; }
+      .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; min-width:0; }
+      .controls label { display:block; font-size:12px; font-weight:600; margin:12px 0 4px; }
+      .controls select { width:100%; padding:5px; font-size:13px; }
+      .controls button { margin-top:12px; padding:6px 10px; font-size:12px; cursor:pointer; }
+      .kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+      .kpi { background:#f1f5f9; border-radius:6px; padding:8px 10px; }
+      .kpi b { display:block; font-size:17px; }
+      .kpi span { font-size:11px; color:var(--muted); }
+      .status { font-size:11px; color:var(--muted); margin-top:10px; line-height:1.4; }
+      .note { font-size:10.5px; color:var(--muted); margin-top:10px; line-height:1.4; }
 
-.main { display:flex; flex-direction:column; gap:12px; min-width:0; }
-.row { display:grid; gap:12px; min-width:0; }
-.row1 { grid-template-columns:minmax(0,var(--wMap)) minmax(0,var(--wMonth)) minmax(0,1fr); height:var(--hTop); }
-.row2 { grid-template-columns:minmax(0,calc(var(--wMap) + var(--wMonth) + 12px)) minmax(0,1fr); height:var(--hMid); }
-.row > .panel { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+      .main { display:flex; flex-direction:column; gap:12px; min-width:0; }
+      .row { display:grid; gap:12px; min-width:0; }
+      .row1 { grid-template-columns:minmax(0,var(--wMap)) minmax(0,var(--wMid)) minmax(0,1fr); height:var(--hTop); }
+      .row2 { grid-template-columns:minmax(0,1fr); height:var(--hMid); }
+      .midcol { display:grid; grid-template-rows:minmax(0,1fr) minmax(0,1fr); gap:12px; min-height:0; min-width:0; }
+      .row > .panel, .midcol > .panel { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
 
-.scroll { flex:1; min-height:0; overflow:auto; }
-#map { flex:1; min-height:0; border-radius:6px; }
-#time, #month { flex:1; min-height:0; overflow:hidden; }
-#time svg, #month svg { display:block; }
-h2 { font-size:13px; margin:0 0 6px; flex:none; }
-svg text { font-size:11px; fill:#334155; }
-.bargrp { cursor:pointer; }
-.bargrp:hover .bg { fill:#f1f5f9; }
-.legend { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:11px; margin-top:4px; flex:none; }
-.legend span { display:inline-flex; align-items:center; gap:5px; }
-.legend i { width:12px; height:12px; border-radius:3px; display:inline-block; }
-.tablehead { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px; flex:none; }
-.tablehead h2 { margin:0; }
-.tablehead input[type=search] { width:260px; max-width:40%; padding:5px 8px; font-size:12px; border:1px solid var(--line); border-radius:6px; }
-.tablehead button { padding:5px 10px; font-size:12px; cursor:pointer; }
-.tablewrap { max-height:460px; overflow:auto; }
-table { border-collapse:collapse; width:100%; font-size:12px; }
-th, td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
-th { position:sticky; top:0; background:#f1f5f9; cursor:pointer; }
-tr.row-sel td { background:#e0f2fe; }
-tr.row-dim td { color:#94a3b8; }
-tbody tr { cursor:pointer; }
-tbody tr:hover td { background:#f8fafc; }
+      .scroll { flex:1; min-height:0; overflow:auto; }
+      #map { flex:1; min-height:0; border-radius:6px; }
+      #time, #month { flex:1; min-height:0; overflow:hidden; }
+      #time svg, #month svg { display:block; }
+      h2 { font-size:13px; margin:0 0 6px; flex:none; }
+      svg text { font-size:11px; fill:#334155; }
+      .bargrp { cursor:pointer; }
+      .bargrp:hover .bg { fill:#f1f5f9; }
+      .legend { display:flex; flex-wrap:wrap; gap:2px 14px; font-size:11px; margin-top:4px; flex:none; }
+      .legend span { display:inline-flex; align-items:center; gap:5px; }
+      .legend i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+      .tablehead { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px; flex:none; }
+      .tablehead h2 { margin:0; }
+      .tablehead input[type=search] { width:260px; max-width:40%; padding:5px 8px; font-size:12px; border:1px solid var(--line); border-radius:6px; }
+      .tablehead button { padding:5px 10px; font-size:12px; cursor:pointer; }
+      .tablewrap { max-height:460px; overflow:auto; }
+      table { border-collapse:collapse; width:100%; font-size:12px; }
+      th, td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+      th { position:sticky; top:0; background:#f1f5f9; cursor:pointer; }
+      tr.row-sel td { background:#e0f2fe; }
+      tr.row-dim td { color:#94a3b8; }
+      tbody tr { cursor:pointer; }
+      tbody tr:hover td { background:#f8fafc; }
 
-@media (max-width:1000px) {
-  .layout { grid-template-columns:1fr; }
-  .row1, .row2 { grid-template-columns:1fr; height:auto; }
-  #map { flex:none; height:420px; }
-  #time, #month { height:220px; flex:none; }
-  .scroll { max-height:460px; }
-}
-</style>
-</head>
-<body>
-<header>
-  <h1>Veranstaltungsdokumentation: Bewegte Kinder = Gesündere Kinder</h1>
-  <p id="pageSub"></p>
-</header>
-<div class="banner" id="banner"></div>
-<div class="layout">
-  <aside class="panel controls">
-    <div class="kpis">
-      <div class="kpi"><b id="kN">–</b><span>Veranstaltungen</span></div>
-      <div class="kpi"><b id="kOrt">–</b><span>Orte</span></div>
-      <div class="kpi"><b id="kT">–</b><span>Talentiaden</span></div>
-      <div class="kpi"><b id="kS">–</b><span>Tage des Sports</span></div>
-      <div class="kpi"><b id="kTNm">–</b><span>Talentiade-Teilnahmen männlich</span></div>
-      <div class="kpi"><b id="kTNw">–</b><span>Talentiade-Teilnahmen weiblich</span></div>
-      <div class="kpi"><b id="kQm">–</b><span>Teilnahmequote männlich (gepoolt)</span></div>
-      <div class="kpi"><b id="kQw">–</b><span>Teilnahmequote weiblich (gepoolt)</span></div>
-    </div>
-    <label for="typFilter">Veranstaltungstyp</label>
-    <select id="typFilter"></select>
-    <label for="yearFilter">Jahr</label>
-    <select id="yearFilter"></select>
-    <label for="level">Gliederung der Balken</label>
-    <select id="level">
-      <option value="ort">Ort</option>
-      <option value="traeger">Veranstalter</option>
-    </select>
-    <button id="resetSel" type="button">Auswahl zurücksetzen</button>
-    <div class="status" id="status"></div>
-    <details class="note" open>
-      <summary style="cursor:pointer;font-weight:600;color:var(--accent)">Was wird gezählt?</summary>
-      <ul style="margin:4px 0 4px 16px;padding:0">
-        <li><b>Veranstaltung:</b> dokumentiertes, stattgefundenes Ereignis mit Bezug zum Programm,
-das sich an Teilnehmende oder Publikum richtet, z. B. Sportveranstaltung (Talentiade, Tage des Sports) oder Symposium (TODO)</li>
-        <li><b>Teilnahmen:</b> nur für Veranstaltungstyp Talentiade</li>
-        <li><b>Quote:</b> Teilnahmen ÷ Einladungen × 100, je Geschlecht. Kennzahlen links sind gepoolt (Summe ÷ Summe). Das Panel „Talentiade-Teilnahmen“ zeigt je Veranstaltung die Einzelwerte, rechts den ungewichteten Mittelwert mit Minimum und Maximum.</li>
-        <li><b>Filter:</b> Typ, Jahr und Klick auf Karte, Balken oder Tabellenzeile wirken auf alle Panels.</li>
-        <li>Marker zeigen Ortskoordinaten, nicht in allen Fällen die genaue Lage der Halle oder des Veranstaltungsstandorts.</li>
-      </ul>
-    </details>
-  </aside>
-
-  <section class="main">
-
-    <div class="row row1">
-      <div class="panel p-map">
-        <h2>Karte: Orte der Veranstaltungen</h2>
-        <div id="map"></div>
-        <div class="legend" id="mapLegend"></div>
-      </div>
-
-      <div class="panel p-month">
-        <h2 id="monthTitle">Veranstaltungen je Monat</h2>
-        <div id="month"></div>
-      </div>
-
-      <div class="panel p-bars">
-        <h2 id="barTitle">Veranstaltungen</h2>
-        <div id="bars" class="scroll"></div>
-        <div class="legend" id="barLegend"></div>
-      </div>
-    </div>
-
-    <div class="row row2">
-      <div class="panel p-part">
-        <div class="tablehead">
-          <h2 id="partTitle">Talentiade-Teilnahmen</h2>
+      @media (max-width:1000px) {
+          .layout { grid-template-columns:1fr; }
+          .row1, .row2 { grid-template-columns:1fr; height:auto; }
+          .midcol { grid-template-rows:none; }
+          #map { flex:none; height:420px; }
+          #time, #month { height:220px; flex:none; }
+          .scroll { max-height:460px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Veranstaltungsdokumentation: Bewegte Kinder = Gesündere Kinder</h1>
+      <p id="pageSub"></p>
+    </header>
+    <div class="banner" id="banner"></div>
+    <div class="layout">
+      <aside class="panel controls">
+        <div class="kpis">
+          <div class="kpi"><b id="kN">–</b><span>Veranstaltungen</span></div>
+          <div class="kpi"><b id="kOrt">–</b><span>Orte</span></div>
+          <div class="kpi"><b id="kT">–</b><span>Talentiaden</span></div>
+          <div class="kpi"><b id="kS">–</b><span>Tage des Sports</span></div>
+          <div class="kpi"><b id="kTNm">–</b><span>Talentiade-Teilnahmen männlich</span></div>
+          <div class="kpi"><b id="kTNw">–</b><span>Talentiade-Teilnahmen weiblich</span></div>
+          <div class="kpi"><b id="kQm">–</b><span>Teilnahmequote männlich (gepoolt)</span></div>
+          <div class="kpi"><b id="kQw">–</b><span>Teilnahmequote weiblich (gepoolt)</span></div>
         </div>
-        <div id="part" class="scroll"></div>
-        <div class="legend" id="partLegend"></div>
-      </div>
+        <label for="typFilter">Veranstaltungstyp</label>
+        <select id="typFilter"></select>
+        <label for="yearFilter">Jahr</label>
+        <select id="yearFilter"></select>
+        <label for="level">Gliederung der Balken</label>
+        <select id="level">
+          <option value="ort">Ort</option>
+          <option value="traeger">Veranstalter</option>
+        </select>
+        <button id="resetSel" type="button">Auswahl zurücksetzen</button>
+        <div class="status" id="status"></div>
+        <details class="note" open>
+          <summary style="cursor:pointer;font-weight:600;color:var(--accent)">Was wird gezählt?</summary>
+          <ul style="margin:4px 0 4px 16px;padding:0">
+            <li><b>Veranstaltung:</b> dokumentiertes, stattgefundenes Ereignis mit Bezug zum Programm,
+              das sich an Teilnehmende oder Publikum richtet, z. B. Sportveranstaltung (Talentiade, Tage des Sports) oder Symposium (TODO)</li>
+            <li><b>Teilnahmen:</b> nur für Veranstaltungstyp Talentiade</li>
+            <li><b>Quote:</b> Teilnahmen ÷ Einladungen × 100, je Geschlecht. Kennzahlen links sind gepoolt (Summe ÷ Summe). Das Panel „Talentiade-Teilnahmen“ zeigt je Veranstaltung die Einzelwerte, rechts den ungewichteten Mittelwert mit Minimum und Maximum.</li>
+            <li><b>Filter:</b> Typ, Jahr und Klick auf Karte, Balken oder Tabellenzeile wirken auf alle Panels.</li>
+            <li>Marker zeigen Ortskoordinaten, nicht in allen Fällen die genaue Lage der Halle oder des Veranstaltungsstandorts.</li>
+          </ul>
+        </details>
+      </aside>
 
-      <div class="panel p-time">
-        <h2 id="timeTitle">Anzahl Veranstaltungen je Jahr</h2>
-        <div id="time"></div>
-        <div class="legend" id="timeLegend"></div>
-      </div>
+      <section class="main">
+
+        <div class="row row1">
+          <div class="panel p-map">
+            <h2>Karte: Orte der Veranstaltungen</h2>
+            <div id="map"></div>
+            <div class="legend" id="mapLegend"></div>
+          </div>
+
+          <div class="midcol">
+            <div class="panel p-month">
+              <h2 id="monthTitle">Veranstaltungen je Monat</h2>
+              <div id="month"></div>
+              <div class="legend" id="monthLegend"></div>
+            </div>
+            <div class="panel p-time">
+              <h2 id="timeTitle">Anzahl Veranstaltungen je Jahr</h2>
+              <div id="time"></div>
+              <div class="legend" id="timeLegend"></div>
+            </div>
+          </div>
+
+          <div class="panel p-bars">
+            <h2 id="barTitle">Veranstaltungen</h2>
+            <div id="bars" class="scroll"></div>
+            <div class="legend" id="barLegend"></div>
+          </div>
+        </div>
+
+        <div class="row row2">
+          <div class="panel p-part">
+            <div class="tablehead">
+              <h2 id="partTitle">Talentiade-Teilnahmen</h2>
+            </div>
+            <div id="part" class="scroll"></div>
+            <div class="legend" id="partLegend"></div>
+          </div>
+        </div>
+
+        <div class="panel p-table">
+          <div class="tablehead">
+            <h2 id="tableTitle">Tabelle</h2>
+            <input type="search" id="tableSearch" placeholder="Suchen …" autocomplete="off">
+            <button id="dl" type="button">Als CSV herunterladen</button>
+          </div>
+          <div class="tablewrap"><table id="table"></table></div>
+        </div>
+
+      </section>
     </div>
 
-    <div class="panel p-table">
-      <div class="tablehead">
-        <h2 id="tableTitle">Tabelle</h2>
-        <input type="search" id="tableSearch" placeholder="Suchen …" autocomplete="off">
-        <button id="dl" type="button">Als CSV herunterladen</button>
-      </div>
-      <div class="tablewrap"><table id="table"></table></div>
-    </div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const TYPES = {
+          'Talentiade': '#009ee3',
+          'Tage des Sports': '#9dc041'
+      };
+      const OTHER = '#94a3b8';
+      const SEX = { m:{ label:'männlich', color:'#009ee3' }, w:{ label:'weiblich', color:'#e6007e' } };
+      const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+      const LEVELS = {
+          ort:     { label:'Ort',          key: e => e.Ort },
+          traeger: { label:'Veranstalter', key: e => e.Traeger }
+      };
+      const COLS = [['Typ','Veranstaltungstyp'], ['Ort','Ort'], ['Halle','Halle / Straße'],
+                    ['Datum','Datum'], ['Uhrzeit','Uhrzeit'], ['Traeger','Veranstalter']];
 
-  </section>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-const TYPES = {
-  'Talentiade': '#009ee3',
-  'Tage des Sports': '#9dc041'
-};
-const OTHER = '#94a3b8';
-const SEX = { m:{ label:'männlich', color:'#009ee3' }, w:{ label:'weiblich', color:'#e6007e' } };
-const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
-const LEVELS = {
-  ort:     { label:'Ort',                     key: e => e.Ort },
-  traeger: { label:'Veranstalter', key: e => e.Traeger }
-};
-const COLS = [['Typ','Veranstaltungsstyp'], ['Ort','Ort'], ['Halle','Halle / Straße'],
-              ['Datum','Datum'], ['Uhrzeit','Uhrzeit'], ['Traeger','Veranstalter']];
-
-const $ = id => document.getElementById(id);
-const typColor = t => TYPES[t] || OTHER;
-const isNum = v => typeof v === 'number' && isFinite(v);
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g,
-    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-function fmtInt(v) { return v == null || !isFinite(v) ? '–' : Math.round(v).toLocaleString('de-DE'); }
-function fmt1(v) { return v == null || !isFinite(v) ? '–' : v.toFixed(1).replace('.', ','); }
-function fmtPct(v) { return v == null || !isFinite(v) ? '–' : fmt1(v) + ' %'; }
-function isDate(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)); }
-function fmtDe(d) { return isDate(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : ''; }
-function short(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
-
-/* ---- Daten ---- */
-function makeDemo() {
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const places = [['Erfurt',50.98,11.03],['Jena',50.93,11.59],['Nordhausen',51.5,10.79],
-                  ['Gotha',50.95,10.7],['Suhl',50.61,10.69],['Altenburg',50.99,12.44],
-                  ['Weimar',50.98,11.33],['Gera',50.88,12.08]];
-  const boards = ['Mittelthüringen','Ostthüringen','Nordthüringen','Westthüringen','Südthüringen'];
-  const ev = []; let id = 1;
-  for (let y = 2019; y <= 2025; y++) {
-    places.forEach(p => {
-      if (rnd() < 0.7) ev.push({ id:String(id++), Jahr:y,
-        Datum:y + '-0' + (4 + Math.floor(rnd() * 5)) + '-1' + Math.floor(rnd() * 9),
-        Ort:p[0], Halle:null, Uhrzeit:'10-16 Uhr', Traeger:'KSB ' + p[0] + ' e.V.', Typ:'Tage des Sports',
-        TNm:null, TNw:null, Em:null, Ew:null, latitude:p[1], longitude:p[2] });
-    });
-    boards.forEach((b, i) => {
-      const p = places.at(i), e = 40 + Math.floor(rnd() * 40), e2 = 40 + Math.floor(rnd() * 40);
-      ev.push({ id:String(id++), Jahr:y, Datum:y + '-06-1' + i, Ort:p[0], Halle:'Sporthalle', Uhrzeit:null,
-        Traeger:b, Typ:'Talentiade', TNm:Math.round(e * (0.5 + rnd() * 0.4)), TNw:Math.round(e2 * (0.5 + rnd() * 0.4)),
-        Em:e, Ew:e2, latitude:p[1], longitude:p[2] });
-    });
-  }
-  return { demo:true, erstellt:'Demo', events:ev };
-}
-async function loadData() {
-  try {
-    const res = await fetch('events.json', { cache:'no-store' });
-    if (!res.ok) throw new Error(res.status);
-    const d = await res.json();
-    if (!d.events) throw new Error('Format');
-    return d;
-  } catch (e) { return makeDemo(); }
-}
-
-let DATA, EV = [], BASE = [], SEL = [], map, layer, mapFitted = false;
-const state = { typ:'all', year:'all', level:'ort', selected:null, sortKey:'Datum', sortDir:1 };
-const keyOf = e => LEVELS[state.level].key(e);
-const passBase = e => (state.typ === 'all' || e.Typ === state.typ) &&
-                      (state.year === 'all' || String(e.Jahr) === state.year);
-const passSel = e => state.selected == null || keyOf(e) === state.selected;
-function typeList() {
-  const found = [...new Set(EV.map(e => e.Typ))];
-  return Object.keys(TYPES).filter(t => found.includes(t)).concat(found.filter(t => !TYPES[t]));
-}
-function legendHtml() {
-  return typeList().map(t => '<span><i style="background:' + typColor(t) + '"></i>' + esc(t) + '</span>').join('');
-}
-
-/* ---- Kennzahlen ---- */
-function renderKpis() {
-  const t = SEL.filter(e => e.Typ === 'Talentiade');
-  const sum = k => { const v = t.map(e => e[k]).filter(isNum); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
-  const pooled = (tn, ei) => {
-    const p = t.filter(e => isNum(e[tn]) && isNum(e[ei]) && e[ei] > 0);
-    const b = p.reduce((s, e) => s + e[ei], 0);
-    return b > 0 ? 100 * p.reduce((s, e) => s + e[tn], 0) / b : null;
-  };
-  $('kN').textContent = fmtInt(SEL.length);
-  $('kOrt').textContent = fmtInt(new Set(SEL.map(e => e.Ort)).size);
-  $('kT').textContent = fmtInt(t.length);
-  $('kS').textContent = fmtInt(SEL.filter(e => e.Typ === 'Tage des Sports').length);
-  $('kTNm').textContent = fmtInt(sum('TNm'));
-  $('kTNw').textContent = fmtInt(sum('TNw'));
-  $('kQm').textContent = fmtPct(pooled('TNm', 'Em'));
-  $('kQw').textContent = fmtPct(pooled('TNw', 'Ew'));
-}
-
-/* ---- Karte ---- */
-function renderMap() {
-  layer.clearLayers();
-  const groups = new Map(), sel = state.selected != null;
-  for (const e of BASE) {
-    if (!isNum(e.latitude) || !isNum(e.longitude)) continue;
-    let g = groups.get(e.Ort);
-    if (!g) { g = { ort:e.Ort, lat:e.latitude, lon:e.longitude, n:0, act:false, byTyp:{}, ev:[] }; groups.set(e.Ort, g); }
-    g.n++; g.byTyp[e.Typ] = (g.byTyp[e.Typ] || 0) + 1; g.ev.push(e);
-    if (passSel(e)) g.act = true;
-  }
-  const pts = [];
-  [...groups.values()].sort((a, b) => b.n - a.n).forEach(g => {
-    const main = Object.keys(g.byTyp).sort((a, b) => g.byTyp[b] - g.byTyp[a]).at(0);
-    const m = L.circleMarker([g.lat, g.lon], {
-      radius: 5 + 3 * Math.sqrt(g.n), color:'#334155', weight:1, fillColor:typColor(main),
-      fillOpacity: sel ? (g.act ? 0.9 : 0.1) : 0.8, opacity: sel && !g.act ? 0.2 : 1 });
-    const lines = Object.keys(g.byTyp).map(t => esc(t) + ': ' + g.byTyp[t]).join('<br>');
-    m.bindTooltip('<b>' + esc(g.ort) + '</b><br>' + lines + '<br>Veranstaltungen gesamt: ' + g.n);
-    m.on('click', () => toggleSelect(state.level === 'ort' ? g.ort : keyOf(g.ev.at(0))));
-    m.addTo(layer); pts.push([g.lat, g.lon]);
-  });
-  if (!mapFitted && pts.length) { map.fitBounds(pts, { padding:[30, 30], maxZoom:11 }); mapFitted = true; }
-  $('mapLegend').innerHTML = legendHtml() + '<span style="color:#64748b">Größe = Anzahl Veranstaltungen</span>';
-}
-
-/* ---- Balken je Ort / Veranstalter ---- */
-function renderBars() {
-  const types = typeList();
-  $('barTitle').textContent = 'Anzahl Ereginisse je ' + LEVELS[state.level].label + ' (kumuliert)';
-  const m = new Map();
-  for (const e of BASE) {
-    const k = keyOf(e);
-    let g = m.get(k);
-    if (!g) { g = { key:k, n:0, by:{} }; m.set(k, g); }
-    g.n++; g.by[e.Typ] = (g.by[e.Typ] || 0) + 1;
-  }
-  const data = [...m.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key, 'de'));
-  const W = 600, ml = 190, mr = 50, rowH = 24, mt = 8, mb = 22, pw = W - ml - mr;
-  const H = mt + data.length * rowH + mb, maxN = Math.max(1, ...data.map(g => g.n));
-  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="min-width:400px;height:auto">';
-  [0, .5, 1].forEach(t => {
-    const x = ml + pw * t;
-    svg += '<line x1="' + x + '" x2="' + x + '" y1="' + mt + '" y2="' + (H - mb) + '" stroke="#e2e8f0"/>' +
-           '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="middle">' + fmtInt(t * maxN) + '</text>';
-  });
-  data.forEach((g, i) => {
-    const y = mt + i * rowH;
-    svg += '<g class="bargrp" data-key="' + esc(g.key) + '"><rect class="bg" x="0" y="' + y + '" width="' + W +
-           '" height="' + rowH + '" fill="' + (state.selected === g.key ? '#e0f2fe' : 'transparent') + '"/>' +
-           '<text x="' + (ml - 6) + '" y="' + (y + 16) + '" text-anchor="end"><title>' + esc(g.key) + '</title>' +
-           esc(short(g.key, 30)) + '</text>';
-    let cum = 0;
-    types.forEach(t => {
-      const v = g.by[t] || 0, w = pw * v / maxN;
-      if (v > 0) svg += '<rect x="' + (ml + cum) + '" y="' + (y + 4) + '" width="' + w + '" height="' + (rowH - 8) +
-                        '" fill="' + typColor(t) + '"><title>' + esc(g.key) + ', ' + esc(t) + ': ' + v + '</title></rect>';
-      cum += w;
-    });
-    svg += '<text x="' + (ml + cum + 5) + '" y="' + (y + 16) + '">' + g.n + '</text></g>';
-  });
-  $('bars').innerHTML = svg + '</svg>';
-  $('bars').querySelectorAll('.bargrp').forEach(el =>
-    el.addEventListener('click', () => toggleSelect(el.dataset.key)));
-  $('barLegend').innerHTML = legendHtml();
-}
-
-/* ---- Gestapelte Säulen (Jahre, Monate): Kategorien auf der x-Achse ---- */
-function columnChart(id, labels, valsByType) {
-  const el = $(id), types = typeList();
-  const W = Math.max(200, el.clientWidth), H = Math.max(120, el.clientHeight);
-  const ml = 34, mr = 8, mt = 16, mb = 22, pw = W - ml - mr, ph = H - mt - mb, n = labels.length;
-  const totals = labels.map((_, i) => types.reduce((s, t) => s + ((valsByType[t] || []).at(i) || 0), 0));
-  const ymax = Math.max(2, Math.ceil(Math.max(...totals) / 2) * 2);
-  const slot = pw / n, bw = Math.min(40, slot * 0.7), y = v => mt + ph * (1 - v / ymax);
-  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
-  for (let t = 0; t <= 2; t++) {
-    const v = ymax * t / 2;
-    svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e2e8f0"/>' +
-           '<text x="' + (ml - 5) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmtInt(v) + '</text>';
-  }
-  const step = Math.max(1, Math.ceil(n * 30 / pw));
-  labels.forEach((lab, i) => {
-    const cx = ml + slot * (i + 0.5);
-    let base = 0;
-    types.forEach(t => {
-      const v = (valsByType[t] || []).at(i) || 0;
-      if (v > 0) {
-        svg += '<rect x="' + (cx - bw / 2) + '" y="' + y(base + v) + '" width="' + bw + '" height="' + (y(base) - y(base + v)) +
-               '" fill="' + typColor(t) + '"><title>' + esc(lab) + ', ' + esc(t) + ': ' + v + '</title></rect>';
-        base += v;
+      const $ = id => document.getElementById(id);
+      const typColor = t => TYPES[t] || OTHER;
+      const isNum = v => typeof v === 'number' && isFinite(v);
+      function esc(s) {
+          return String(s == null ? '' : s).replace(/[&<>"']/g,
+                                                    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       }
-    });
-    if (totals.at(i) > 0) svg += '<text x="' + cx + '" y="' + (y(totals.at(i)) - 3) + '" text-anchor="middle" style="font-size:10px">' + totals.at(i) + '</text>';
-    if (i % step === 0) svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(lab) + '</text>';
-  });
-  el.innerHTML = svg + '</svg>';
-}
-function renderTime() {
-  const yrs = EV.map(e => e.Jahr);
-  const y0 = Math.min(...yrs), y1 = Math.max(...yrs);
-  const labels = [], idx = {};
-  for (let y = y0; y <= y1; y++) { idx[y] = labels.length; labels.push(String(y)); }
-  const vals = {};
-  typeList().forEach(t => { vals[t] = new Array(labels.length).fill(0); });
-  SEL.forEach(e => { vals[e.Typ][idx[e.Jahr]]++; });
-  columnChart('time', labels, vals);
-  $('timeLegend').innerHTML = legendHtml();
-}
-function renderMonth() {
-  const vals = {};
-  typeList().forEach(t => { vals[t] = new Array(12).fill(0); });
-  let skipped = 0;
-  SEL.forEach(e => {
-    if (!isDate(e.Datum)) { skipped++; return; }
-    vals[e.Typ][Number(e.Datum.slice(5, 7)) - 1]++;
-  });
-  columnChart('month', MONTHS, vals);
-  $('monthTitle').textContent = 'Anzahl Veranstaltungen je Monat' + (skipped ? ' (' + skipped + ' ohne Datum)' : '');
-}
+      function fmtInt(v) { return v == null || !isFinite(v) ? '–' : Math.round(v).toLocaleString('de-DE'); }
+      function fmt1(v) { return v == null || !isFinite(v) ? '–' : v.toFixed(1).replace('.', ','); }
+      function fmtPct(v) { return v == null || !isFinite(v) ? '–' : fmt1(v) + ' %'; }
+      function isDate(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)); }
+      function fmtDe(d) { return isDate(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : ''; }
+      function short(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
-/* ---- Talentiade-Teilnahmen (Veranstaltungen auf der x-Achse) ---- */
-              function svgText(lines, attrs, x, lh) {
-  const step = lh || 11;
-  return '<text ' + attrs + '>' + lines.map((ln, i) =>
-    '<tspan x="' + x + '" dy="' + (i === 0 ? 0 : step) + '">' + esc(ln) + '</tspan>').join('') + '</text>';
-}
-              
-function renderPart() {
-  const t = SEL.filter(e => e.Typ === 'Talentiade')
-    .sort((a, b) => String(a.Datum || '').localeCompare(String(b.Datum || '')) || a.Ort.localeCompare(b.Ort, 'de'));
-  const calc = (e, s) => {
-    const tn0 = s === 'm' ? e.TNm : e.TNw, ei0 = s === 'm' ? e.Em : e.Ew;
-    const tn = isNum(tn0) ? tn0 : null, ei = isNum(ei0) ? ei0 : null;
-    const q = tn != null && ei != null && ei > 0 ? 100 * tn / ei : null;
-    return { tn, ei, q };
-  };
-  const items = t.map(e => ({ label:e.Jahr + ' · ' + e.Ort, m:calc(e, 'm'), w:calc(e, 'w') }))
-                 .filter(x => x.m.tn != null || x.w.tn != null);
-  $('partTitle').textContent = 'Talentiade-Teilnahmen nach Geschlecht (absolut, Eingeladene und Quote)';
-  if (!items.length) {
-    $('part').innerHTML = '<p style="font-size:12px;color:#64748b">Keine Teilnahmezahlen für die aktuelle Auswahl.</p>';
-    $('partLegend').innerHTML = '';
-    return;
-  }
-  const mean = a => a.reduce((p, q) => p + q, 0) / a.length;
-  const agg = a => a.length ? { mean:mean(a), min:Math.min(...a), max:Math.max(...a) } : null;
-  const stats = {};
-  ['m', 'w'].forEach(s => {
-    stats[s] = {
-      tn: agg(items.map(x => x[s].tn).filter(isNum)),
-      ei: agg(items.map(x => x[s].ei).filter(isNum)),
-      q:  agg(items.map(x => x[s].q).filter(isNum))
-    };
-  });
-  const slot = 56, gap = 36, sumW = 160, ml = 44, mr = 10, mt = 100, mb = 110, H = 410;
-  const n = items.length, W = ml + n * slot + gap + sumW + mr, ph = H - mt - mb;
-  const all = [];
-  items.forEach(x => ['m', 'w'].forEach(s => {
-    if (isNum(x[s].tn)) all.push(x[s].tn);
-    if (isNum(x[s].ei)) all.push(x[s].ei);
-  }));
-  ['m', 'w'].forEach(s => {
-    if (stats[s].tn) all.push(stats[s].tn.max);
-    if (stats[s].ei) all.push(stats[s].ei.mean);
-  });
-  const ymax = Math.max(1, ...all) * 1.05;
-  const y = v => mt + ph * (1 - v / ymax);
-  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
-  for (let k = 0; k <= 4; k++) {
-    const v = ymax * k / 4;
-    svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e2e8f0"/>' +
-           '<text x="' + (ml - 5) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmtInt(v) + '</text>';
-  }
-  items.forEach((x, i) => {
-    const cx = ml + slot * (i + 0.5), bw = slot * 0.42;
-    ['m', 'w'].forEach((s, j) => {
-      const d = x[s], bx = cx - bw + j * bw;
-      if (d.ei != null) {
-        svg += '<rect x="' + bx + '" y="' + y(d.ei) + '" width="' + bw + '" height="' + (y(0) - y(d.ei)) +
-               '" fill="' + SEX[s].color + '" fill-opacity="0.25" stroke="' + SEX[s].color + '" stroke-width="1">' +
-               '<title>' + esc(x.label) + ', ' + SEX[s].label + ': Eingeladene ' + fmtInt(d.ei) + '</title></rect>';
+      /* ---- Daten ---- */
+      function makeDemo() {
+          let seed = 11;
+          const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+          const places = [['Erfurt',50.98,11.03],['Jena',50.93,11.59],['Nordhausen',51.5,10.79],
+                          ['Gotha',50.95,10.7],['Suhl',50.61,10.69],['Altenburg',50.99,12.44],
+                          ['Weimar',50.98,11.33],['Gera',50.88,12.08]];
+          const boards = ['Mittelthüringen','Ostthüringen','Nordthüringen','Westthüringen','Südthüringen'];
+          const ev = []; let id = 1;
+          for (let y = 2019; y <= 2025; y++) {
+              places.forEach(p => {
+                  if (rnd() < 0.7) ev.push({ id:String(id++), Jahr:y,
+                                             Datum:y + '-0' + (4 + Math.floor(rnd() * 5)) + '-1' + Math.floor(rnd() * 9),
+                                             Ort:p[0], Halle:null, Uhrzeit:'10-16 Uhr', Traeger:'KSB ' + p[0] + ' e.V.', Typ:'Tage des Sports',
+                                             TNm:null, TNw:null, Em:null, Ew:null, latitude:p[1], longitude:p[2] });
+              });
+              boards.forEach((b, i) => {
+                  const p = places.at(i), e = 40 + Math.floor(rnd() * 40), e2 = 40 + Math.floor(rnd() * 40);
+                  ev.push({ id:String(id++), Jahr:y, Datum:y + '-06-1' + i, Ort:p[0], Halle:'Sporthalle', Uhrzeit:null,
+                            Traeger:b, Typ:'Talentiade', TNm:Math.round(e * (0.5 + rnd() * 0.4)), TNw:Math.round(e2 * (0.5 + rnd() * 0.4)),
+                            Em:e, Ew:e2, latitude:p[1], longitude:p[2] });
+              });
+          }
+          return { demo:true, erstellt:'Demo', events:ev };
       }
-      if (d.tn == null) return;
-      svg += '<rect x="' + bx + '" y="' + y(d.tn) + '" width="' + bw + '" height="' + (y(0) - y(d.tn)) +
-             '" fill="' + SEX[s].color + '"><title>' + esc(x.label) + ', ' + SEX[s].label + ': ' + fmtInt(d.tn) +
-             ' Teilnahmen' + (d.ei != null ? ' von ' + fmtInt(d.ei) + ' Eingeladenen' : '') +
-             (d.q != null ? ' (' + fmtPct(d.q) + ')' : '') + '</title></rect>';
+      async function loadData() {
+          try {
+              const res = await fetch('events.json', { cache:'no-store' });
+              if (!res.ok) throw new Error(res.status);
+              const d = await res.json();
+              if (!d.events) throw new Error('Format');
+              return d;
+          } catch (e) { return makeDemo(); }
+      }
+
+      let DATA, EV = [], BASE = [], SEL = [], map, layer, mapFitted = false;
+      const state = { typ:'all', year:'all', level:'ort', selected:null, sortKey:'Datum', sortDir:1 };
+      const keyOf = e => LEVELS[state.level].key(e);
+      const passBase = e => (state.typ === 'all' || e.Typ === state.typ) &&
+            (state.year === 'all' || String(e.Jahr) === state.year);
+      const passSel = e => state.selected == null || keyOf(e) === state.selected;
+      function typeList() {
+          const found = [...new Set(EV.map(e => e.Typ))];
+          return Object.keys(TYPES).filter(t => found.includes(t)).concat(found.filter(t => !TYPES[t]));
+      }
+      function legendHtml() {
+          return typeList().map(t => '<span><i style="background:' + typColor(t) + '"></i>' + esc(t) + '</span>').join('');
+      }
+
+      /* ---- Kennzahlen ---- */
+      function renderKpis() {
+          const t = SEL.filter(e => e.Typ === 'Talentiade');
+          const sum = k => { const v = t.map(e => e[k]).filter(isNum); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+          const pooled = (tn, ei) => {
+              const p = t.filter(e => isNum(e[tn]) && isNum(e[ei]) && e[ei] > 0);
+              const b = p.reduce((s, e) => s + e[ei], 0);
+              return b > 0 ? 100 * p.reduce((s, e) => s + e[tn], 0) / b : null;
+          };
+          $('kN').textContent = fmtInt(SEL.length);
+          $('kOrt').textContent = fmtInt(new Set(SEL.map(e => e.Ort)).size);
+          $('kT').textContent = fmtInt(t.length);
+          $('kS').textContent = fmtInt(SEL.filter(e => e.Typ === 'Tage des Sports').length);
+          $('kTNm').textContent = fmtInt(sum('TNm'));
+          $('kTNw').textContent = fmtInt(sum('TNw'));
+          $('kQm').textContent = fmtPct(pooled('TNm', 'Em'));
+          $('kQw').textContent = fmtPct(pooled('TNw', 'Ew'));
+      }
+
+      /* ---- Karte ---- */
+      function renderMap() {
+          layer.clearLayers();
+          const groups = new Map(), sel = state.selected != null;
+          for (const e of BASE) {
+              if (!isNum(e.latitude) || !isNum(e.longitude)) continue;
+              let g = groups.get(e.Ort);
+              if (!g) { g = { ort:e.Ort, lat:e.latitude, lon:e.longitude, n:0, act:false, byTyp:{}, ev:[] }; groups.set(e.Ort, g); }
+              g.n++; g.byTyp[e.Typ] = (g.byTyp[e.Typ] || 0) + 1; g.ev.push(e);
+              if (passSel(e)) g.act = true;
+          }
+          const pts = [];
+          [...groups.values()].sort((a, b) => b.n - a.n).forEach(g => {
+              const main = Object.keys(g.byTyp).sort((a, b) => g.byTyp[b] - g.byTyp[a]).at(0);
+              const m = L.circleMarker([g.lat, g.lon], {
+                  radius: 5 + 3 * Math.sqrt(g.n), color:'#334155', weight:1, fillColor:typColor(main),
+                  fillOpacity: sel ? (g.act ? 0.9 : 0.1) : 0.8, opacity: sel && !g.act ? 0.2 : 1 });
+              const lines = Object.keys(g.byTyp).map(t => esc(t) + ': ' + g.byTyp[t]).join('<br>');
+              m.bindTooltip('<b>' + esc(g.ort) + '</b><br>' + lines + '<br>Veranstaltungen gesamt: ' + g.n);
+              m.on('click', () => toggleSelect(state.level === 'ort' ? g.ort : keyOf(g.ev.at(0))));
+              m.addTo(layer); pts.push([g.lat, g.lon]);
+          });
+          if (!mapFitted && pts.length) { map.fitBounds(pts, { padding:[30, 30], maxZoom:11 }); mapFitted = true; }
+          $('mapLegend').innerHTML = legendHtml() + '<span style="color:#64748b">Größe = Anzahl Veranstaltungen</span>';
+      }
+
+      /* ---- Balken je Ort / Veranstalter ---- */
+      function renderBars() {
+          const types = typeList();
+          $('barTitle').textContent = 'Anzahl Veranstaltungen je ' + LEVELS[state.level].label + ' (kumuliert)';
+          const m = new Map();
+          for (const e of BASE) {
+              const k = keyOf(e);
+              let g = m.get(k);
+              if (!g) { g = { key:k, n:0, by:{} }; m.set(k, g); }
+              g.n++; g.by[e.Typ] = (g.by[e.Typ] || 0) + 1;
+          }
+          const data = [...m.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key, 'de'));
+          const W = 600, ml = 190, mr = 50, rowH = 24, mt = 8, mb = 22, pw = W - ml - mr;
+          const H = mt + data.length * rowH + mb, maxN = Math.max(1, ...data.map(g => g.n));
+          let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="min-width:400px;height:auto">';
+          [0, .5, 1].forEach(t => {
+              const x = ml + pw * t;
+              svg += '<line x1="' + x + '" x2="' + x + '" y1="' + mt + '" y2="' + (H - mb) + '" stroke="#e2e8f0"/>' +
+                  '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="middle">' + fmtInt(t * maxN) + '</text>';
+          });
+          data.forEach((g, i) => {
+              const y = mt + i * rowH;
+              svg += '<g class="bargrp" data-key="' + esc(g.key) + '"><rect class="bg" x="0" y="' + y + '" width="' + W +
+                  '" height="' + rowH + '" fill="' + (state.selected === g.key ? '#e0f2fe' : 'transparent') + '"/>' +
+                  '<text x="' + (ml - 6) + '" y="' + (y + 16) + '" text-anchor="end"><title>' + esc(g.key) + '</title>' +
+                  esc(short(g.key, 30)) + '</text>';
+              let cum = 0;
+              types.forEach(t => {
+                  const v = g.by[t] || 0, w = pw * v / maxN;
+                  if (v > 0) svg += '<rect x="' + (ml + cum) + '" y="' + (y + 4) + '" width="' + w + '" height="' + (rowH - 8) +
+                      '" fill="' + typColor(t) + '"><title>' + esc(g.key) + ', ' + esc(t) + ': ' + v + '</title></rect>';
+                  cum += w;
+              });
+              svg += '<text x="' + (ml + cum + 5) + '" y="' + (y + 16) + '">' + g.n + '</text></g>';
+          });
+          $('bars').innerHTML = svg + '</svg>';
+          $('bars').querySelectorAll('.bargrp').forEach(el =>
+              el.addEventListener('click', () => toggleSelect(el.dataset.key)));
+          $('barLegend').innerHTML = legendHtml();
+      }
+
+      /* ---- Gestapelte Säulen (Jahre, Monate) ---- */
+      function columnChart(id, labels, valsByType) {
+          const el = $(id), types = typeList();
+          const W = Math.max(200, el.clientWidth), H = Math.max(100, el.clientHeight);
+          const ml = 34, mr = 8, mt = 16, mb = 22, pw = W - ml - mr, ph = H - mt - mb, n = labels.length;
+          const totals = labels.map((_, i) => types.reduce((s, t) => s + ((valsByType[t] || []).at(i) || 0), 0));
+          const ymax = Math.max(2, Math.ceil(Math.max(...totals) / 2) * 2);
+          const slot = pw / n, bw = Math.min(40, slot * 0.7), y = v => mt + ph * (1 - v / ymax);
+          let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+          for (let t = 0; t <= 2; t++) {
+              const v = ymax * t / 2;
+              svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e2e8f0"/>' +
+                  '<text x="' + (ml - 5) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmtInt(v) + '</text>';
+          }
+          const step = Math.max(1, Math.ceil(n * 30 / pw));
+          labels.forEach((lab, i) => {
+              const cx = ml + slot * (i + 0.5);
+              let base = 0;
+              types.forEach(t => {
+                  const v = (valsByType[t] || []).at(i) || 0;
+                  if (v > 0) {
+                      svg += '<rect x="' + (cx - bw / 2) + '" y="' + y(base + v) + '" width="' + bw + '" height="' + (y(base) - y(base + v)) +
+                          '" fill="' + typColor(t) + '"><title>' + esc(lab) + ', ' + esc(t) + ': ' + v + '</title></rect>';
+                      base += v;
+                  }
+              });
+              if (totals.at(i) > 0) svg += '<text x="' + cx + '" y="' + (y(totals.at(i)) - 3) + '" text-anchor="middle" style="font-size:10px">' + totals.at(i) + '</text>';
+              if (i % step === 0) svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(lab) + '</text>';
+          });
+          el.innerHTML = svg + '</svg>';
+      }
+      function renderTime() {
+          const yrs = EV.map(e => e.Jahr);
+          const y0 = Math.min(...yrs), y1 = Math.max(...yrs);
+          const labels = [], idx = {};
+          for (let y = y0; y <= y1; y++) { idx[y] = labels.length; labels.push(String(y)); }
+          const vals = {};
+          typeList().forEach(t => { vals[t] = new Array(labels.length).fill(0); });
+          SEL.forEach(e => { vals[e.Typ][idx[e.Jahr]]++; });
+          columnChart('time', labels, vals);
+          $('timeLegend').innerHTML = legendHtml();
+      }
+      function renderMonth() {
+          const vals = {};
+          typeList().forEach(t => { vals[t] = new Array(12).fill(0); });
+          let skipped = 0;
+          SEL.forEach(e => {
+              if (!isDate(e.Datum)) { skipped++; return; }
+              vals[e.Typ][Number(e.Datum.slice(5, 7)) - 1]++;
+          });
+          columnChart('month', MONTHS, vals);
+          $('monthTitle').textContent = 'Anzahl Veranstaltungen je Monat' + (skipped ? ' (' + skipped + ' ohne Datum)' : '');
+          $('monthLegend').innerHTML = legendHtml();
+      }
+
+      /* ---- Talentiade-Teilnahmen ---- */
+      function svgText(lines, attrs, x, lh) {
+          const step = lh || 11;
+          return '<text ' + attrs + '>' + lines.map((ln, i) =>
+              '<tspan x="' + x + '" dy="' + (i === 0 ? 0 : step) + '">' + esc(ln) + '</tspan>').join('') + '</text>';
+      }
+
+      function renderPart() {
+          const t = SEL.filter(e => e.Typ === 'Talentiade')
+                .sort((a, b) => String(a.Datum || '').localeCompare(String(b.Datum || '')) || a.Ort.localeCompare(b.Ort, 'de'));
+          const calc = (e, s) => {
+              const tn0 = s === 'm' ? e.TNm : e.TNw, ei0 = s === 'm' ? e.Em : e.Ew;
+              const tn = isNum(tn0) ? tn0 : null, ei = isNum(ei0) ? ei0 : null;
+              const q = tn != null && ei != null && ei > 0 ? 100 * tn / ei : null;
+              return { tn, ei, q };
+          };
+          const items = t.map(e => ({ label:e.Jahr + ' · ' + e.Ort, m:calc(e, 'm'), w:calc(e, 'w') }))
+                .filter(x => x.m.tn != null || x.w.tn != null);
+          $('partTitle').textContent = 'Talentiade-Teilnahmen nach Geschlecht (absolut, Eingeladene und Quote)';
+          if (!items.length) {
+              $('part').innerHTML = '<p style="font-size:12px;color:#64748b">Keine Teilnahmezahlen für die aktuelle Auswahl.</p>';
+              $('partLegend').innerHTML = '';
+              return;
+          }
+          const mean = a => a.reduce((p, q) => p + q, 0) / a.length;
+          const agg = a => a.length ? { mean:mean(a), min:Math.min(...a), max:Math.max(...a) } : null;
+          const stats = {};
+          ['m', 'w'].forEach(s => {
+              stats[s] = {
+                  tn: agg(items.map(x => x[s].tn).filter(isNum)),
+                  ei: agg(items.map(x => x[s].ei).filter(isNum)),
+                  q:  agg(items.map(x => x[s].q).filter(isNum))
+              };
+          });
+          const slot = 56, gap = 36, sumW = 160, ml = 44, mr = 10, mt = 100, mb = 110, H = 410;
+          const n = items.length, W = ml + n * slot + gap + sumW + mr, ph = H - mt - mb;
+          const all = [];
+          items.forEach(x => ['m', 'w'].forEach(s => {
+              if (isNum(x[s].tn)) all.push(x[s].tn);
+              if (isNum(x[s].ei)) all.push(x[s].ei);
+          }));
+          ['m', 'w'].forEach(s => {
+              if (stats[s].tn) all.push(stats[s].tn.max);
+              if (stats[s].ei) all.push(stats[s].ei.mean);
+          });
+          const ymax = Math.max(1, ...all) * 1.05;
+          const y = v => mt + ph * (1 - v / ymax);
+          let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">';
+          for (let k = 0; k <= 4; k++) {
+              const v = ymax * k / 4;
+              svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e2e8f0"/>' +
+                  '<text x="' + (ml - 5) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmtInt(v) + '</text>';
+          }
+          items.forEach((x, i) => {
+              const cx = ml + slot * (i + 0.5), bw = slot * 0.42;
+              ['m', 'w'].forEach((s, j) => {
+                  const d = x[s], bx = cx - bw + j * bw;
+                  if (d.ei != null) {
+                      svg += '<rect x="' + bx + '" y="' + y(d.ei) + '" width="' + bw + '" height="' + (y(0) - y(d.ei)) +
+                          '" fill="' + SEX[s].color + '" fill-opacity="0.25" stroke="' + SEX[s].color + '" stroke-width="1">' +
+                          '<title>' + esc(x.label) + ', ' + SEX[s].label + ': Eingeladene ' + fmtInt(d.ei) + '</title></rect>';
+                  }
+                  if (d.tn == null) return;
+                  svg += '<rect x="' + bx + '" y="' + y(d.tn) + '" width="' + bw + '" height="' + (y(0) - y(d.tn)) +
+                      '" fill="' + SEX[s].color + '"><title>' + esc(x.label) + ', ' + SEX[s].label + ': ' + fmtInt(d.tn) +
+                      ' Teilnahmen' + (d.ei != null ? ' von ' + fmtInt(d.ei) + ' Eingeladenen' : '') +
+                      (d.q != null ? ' (' + fmtPct(d.q) + ')' : '') + '</title></rect>';
                   const top = d.ei != null ? Math.max(d.tn, d.ei) : d.tn;
                   const lines = [fmtInt(d.tn) + (d.ei != null ? ' von ' + fmtInt(d.ei) : '')];
                   if (d.q != null) lines.push('(' + fmtPct(d.q) + ')');
-svg += svgText(lines,
-  'transform="translate(' + (bx + bw / 2 - 1) + ',' + (y(top) - 4) + ') rotate(-90)" ' +
-  'text-anchor="start" style="font-size:9px"', 0, 10);
-    });
-                  const parts = x.label.split(' · ');
-const lab = [parts.at(0), short(parts.slice(1).join(' · '), 22)];
-svg += svgText(lab,
-  'transform="translate(' + cx + ',' + (H - mb + 10) + ') rotate(-55)" ' +
-  'text-anchor="end" style="font-size:10px"', 0, 11);
-  });
-  const sx = ml + n * slot + gap;
-  svg += '<line x1="' + (sx - gap / 2) + '" x2="' + (sx - gap / 2) + '" y1="' + mt + '" y2="' + y(0) + '" stroke="#94a3b8" stroke-dasharray="3,3"/>';
-  ['m', 'w'].forEach((s, j) => {
-    const st = stats[s];
-    if (!st.tn) return;
-    const cx = sx + 38 + j * 78, bw = 40;
-    if (st.ei) {
-      svg += '<rect x="' + (cx - bw / 2) + '" y="' + y(st.ei.mean) + '" width="' + bw + '" height="' + (y(0) - y(st.ei.mean)) +
-             '" fill="' + SEX[s].color + '" fill-opacity="0.25" stroke="' + SEX[s].color + '"><title>' +
-             SEX[s].label + ': Ø Eingeladene ' + fmt1(st.ei.mean) + '</title></rect>';
-    }
-    svg += '<rect x="' + (cx - bw / 2) + '" y="' + y(st.tn.mean) + '" width="' + bw + '" height="' + (y(0) - y(st.tn.mean)) +
-           '" fill="' + SEX[s].color + '"><title>' + SEX[s].label + ': Ø ' + fmt1(st.tn.mean) +
-           ' Teilnahmen (Min ' + fmtInt(st.tn.min) + ', Max ' + fmtInt(st.tn.max) + ')</title></rect>' +
-           '<line x1="' + cx + '" x2="' + cx + '" y1="' + y(st.tn.min) + '" y2="' + y(st.tn.max) + '" stroke="#0f172a" stroke-width="1.5"/>' +
-           '<line x1="' + (cx - 7) + '" x2="' + (cx + 7) + '" y1="' + y(st.tn.min) + '" y2="' + y(st.tn.min) + '" stroke="#0f172a" stroke-width="1.5"/>' +
-           '<line x1="' + (cx - 7) + '" x2="' + (cx + 7) + '" y1="' + y(st.tn.max) + '" y2="' + y(st.tn.max) + '" stroke="#0f172a" stroke-width="1.5"/>';
-    const top = Math.max(st.tn.max, st.ei ? st.ei.mean : 0), y0 = y(top);
-    svg += '<text x="' + cx + '" y="' + (y0 - 37) + '" text-anchor="middle" style="font-size:10px;font-weight:600">Ø ' + fmt1(st.tn.mean) + '</text>' +
-           '<text x="' + cx + '" y="' + (y0 - 26) + '" text-anchor="middle" style="font-size:9px">(' + fmtInt(st.tn.min) + '–' + fmtInt(st.tn.max) + ')</text>' +
-           (st.ei ? '<text x="' + cx + '" y="' + (y0 - 15) + '" text-anchor="middle" style="font-size:9px">Einl. Ø ' + fmt1(st.ei.mean) + '</text>' : '') +
-           (st.q ? '<text x="' + cx + '" y="' + (y0 - 4) + '" text-anchor="middle" style="font-size:9px">Quote Ø ' + fmtPct(st.q.mean) + '</text>' : '') +
-           '<text x="' + cx + '" y="' + (H - mb + 16) + '" text-anchor="middle" style="font-size:10px">' + SEX[s].label + '</text>';
-  });
-  svg += '<text x="' + (sx + 78) + '" y="' + (H - mb + 34) + '" text-anchor="middle" style="font-weight:600">Alle Veranstaltungen</text>';
-  $('part').innerHTML = svg + '</svg>';
-  $('partLegend').innerHTML = ['m', 'w'].map(s =>
-    '<span><i style="background:' + SEX[s].color + '"></i>' + SEX[s].label + ' (Teilnahmen)</span>').join('') +
-    '<span><i style="background:#94a3b8;opacity:.35"></i>Eingeladene (blasser Balken)</span>' +
-    '<span style="color:#64748b">Label: Teilnahmen von Eingeladenen (Quote = Teilnahmen ÷ Einladungen × 100). Rechts: ungewichtete Mittelwerte, Fehlerbalken = Min–Max der Teilnahmen</span>';
-}
+                  svg += svgText(lines,
+                                 'transform="translate(' + (bx + bw / 2 - 1) + ',' + (y(top) - 4) + ') rotate(-90)" ' +
+                                 'text-anchor="start" style="font-size:9px"', 0, 10);
+              });
+              const parts = x.label.split(' · ');
+              const lab = [parts.at(0), short(parts.slice(1).join(' · '), 22)];
+              svg += svgText(lab,
+                             'transform="translate(' + cx + ',' + (H - mb + 10) + ') rotate(-55)" ' +
+                             'text-anchor="end" style="font-size:10px"', 0, 11);
+          });
+          const sx = ml + n * slot + gap;
+          svg += '<line x1="' + (sx - gap / 2) + '" x2="' + (sx - gap / 2) + '" y1="' + mt + '" y2="' + y(0) + '" stroke="#94a3b8" stroke-dasharray="3,3"/>';
+          ['m', 'w'].forEach((s, j) => {
+              const st = stats[s];
+              if (!st.tn) return;
+              const cx = sx + 38 + j * 78, bw = 40;
+              if (st.ei) {
+                  svg += '<rect x="' + (cx - bw / 2) + '" y="' + y(st.ei.mean) + '" width="' + bw + '" height="' + (y(0) - y(st.ei.mean)) +
+                      '" fill="' + SEX[s].color + '" fill-opacity="0.25" stroke="' + SEX[s].color + '"><title>' +
+                      SEX[s].label + ': Ø Eingeladene ' + fmt1(st.ei.mean) + '</title></rect>';
+              }
+              svg += '<rect x="' + (cx - bw / 2) + '" y="' + y(st.tn.mean) + '" width="' + bw + '" height="' + (y(0) - y(st.tn.mean)) +
+                  '" fill="' + SEX[s].color + '"><title>' + SEX[s].label + ': Ø ' + fmt1(st.tn.mean) +
+                  ' Teilnahmen (Min ' + fmtInt(st.tn.min) + ', Max ' + fmtInt(st.tn.max) + ')</title></rect>' +
+                  '<line x1="' + cx + '" x2="' + cx + '" y1="' + y(st.tn.min) + '" y2="' + y(st.tn.max) + '" stroke="#0f172a" stroke-width="1.5"/>' +
+                  '<line x1="' + (cx - 7) + '" x2="' + (cx + 7) + '" y1="' + y(st.tn.min) + '" y2="' + y(st.tn.min) + '" stroke="#0f172a" stroke-width="1.5"/>' +
+                  '<line x1="' + (cx - 7) + '" x2="' + (cx + 7) + '" y1="' + y(st.tn.max) + '" y2="' + y(st.tn.max) + '" stroke="#0f172a" stroke-width="1.5"/>';
+              const top = Math.max(st.tn.max, st.ei ? st.ei.mean : 0), y0 = y(top);
+              svg += '<text x="' + cx + '" y="' + (y0 - 37) + '" text-anchor="middle" style="font-size:10px;font-weight:600">Ø ' + fmt1(st.tn.mean) + '</text>' +
+                  '<text x="' + cx + '" y="' + (y0 - 26) + '" text-anchor="middle" style="font-size:9px">(' + fmtInt(st.tn.min) + '–' + fmtInt(st.tn.max) + ')</text>' +
+                  (st.ei ? '<text x="' + cx + '" y="' + (y0 - 15) + '" text-anchor="middle" style="font-size:9px">Einl. Ø ' + fmt1(st.ei.mean) + '</text>' : '') +
+                  (st.q ? '<text x="' + cx + '" y="' + (y0 - 4) + '" text-anchor="middle" style="font-size:9px">Quote Ø ' + fmtPct(st.q.mean) + '</text>' : '') +
+                  '<text x="' + cx + '" y="' + (H - mb + 16) + '" text-anchor="middle" style="font-size:10px">' + SEX[s].label + '</text>';
+          });
+          svg += '<text x="' + (sx + 78) + '" y="' + (H - mb + 34) + '" text-anchor="middle" style="font-weight:600">Alle Veranstaltungen</text>';
+          $('part').innerHTML = svg + '</svg>';
+          $('partLegend').innerHTML = ['m', 'w'].map(s =>
+              '<span><i style="background:' + SEX[s].color + '"></i>' + SEX[s].label + ' (Teilnahmen)</span>').join('') +
+              '<span><i style="background:#94a3b8;opacity:.35"></i>Eingeladene (blasser Balken)</span>' +
+              '<span style="color:#64748b">Label: Teilnahmen von Eingeladenen (Quote = Teilnahmen ÷ Einladungen × 100). Rechts: ungewichtete Mittelwerte, Fehlerbalken = Min–Max der Teilnahmen</span>';
+      }
 
-/* ---- Tabelle & CSV ---- */
-function tableRows() {
-  const q = $('tableSearch').value.trim().toLowerCase();
-  let rows = SEL.slice();
-  if (q) rows = rows.filter(e => COLS.some(c => String(e[c[0]] == null ? '' : e[c[0]]).toLowerCase().includes(q)));
-  const k = state.sortKey;
-  return rows.sort((a, b) => {
-    const va = a[k], vb = b[k];
-    if (va == null && vb == null) return 0;
-    if (va == null) return 1;
-    if (vb == null) return -1;
-    return state.sortDir * String(va).localeCompare(String(vb), 'de');
-  });
-}
-function renderTable() {
-  const rows = tableRows();
-  $('tableTitle').textContent = 'Alle Ereginisse (' + rows.length + ')';
-  let html = '<thead><tr>' + COLS.map(c => '<th data-key="' + c[0] + '">' + esc(c[1]) +
-    (state.sortKey === c[0] ? (state.sortDir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>';
-  for (const e of rows) {
-    const cls = state.selected != null ? (passSel(e) ? 'row-sel' : 'row-dim') : '';
-    html += '<tr class="' + cls + '" data-key="' + esc(keyOf(e)) + '">' + COLS.map(c => {
-      const v = c[0] === 'Datum' ? (fmtDe(e.Datum) || '–') : (e[c[0]] == null || e[c[0]] === '' ? '–' : e[c[0]]);
-      return '<td>' + esc(v) + '</td>';
-    }).join('') + '</tr>';
-  }
-  $('table').innerHTML = html + '</tbody>';
-  $('table').querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
-    const key = th.dataset.key;
-    if (state.sortKey === key) state.sortDir *= -1; else { state.sortKey = key; state.sortDir = 1; }
-    renderTable();
-  }));
-  $('table').querySelectorAll('tbody tr').forEach(tr =>
-    tr.addEventListener('click', () => toggleSelect(tr.dataset.key)));
-}
-function csvCell(v) {
-  const s = v == null ? '' : String(v);
-  return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-function downloadCsv() {
-  const head = COLS.map(c => c[1]).concat(['Jahr', 'Teilnahmen männlich', 'Teilnahmen weiblich',
-                                           'Einladungen männlich', 'Einladungen weiblich']);
-  const lines = [head.map(csvCell).join(';')];
-  tableRows().forEach(e => lines.push(
-    COLS.map(c => csvCell(e[c[0]])).concat([e.Jahr, e.TNm, e.TNw, e.Em, e.Ew].map(csvCell)).join(';')));
-  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'veranstaltungen.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+      /* ---- Tabelle & CSV ---- */
+      function tableRows() {
+          const q = $('tableSearch').value.trim().toLowerCase();
+          let rows = SEL.slice();
+          if (q) rows = rows.filter(e => COLS.some(c => String(e[c[0]] == null ? '' : e[c[0]]).toLowerCase().includes(q)));
+          const k = state.sortKey;
+          return rows.sort((a, b) => {
+              const va = a[k], vb = b[k];
+              if (va == null && vb == null) return 0;
+              if (va == null) return 1;
+              if (vb == null) return -1;
+              return state.sortDir * String(va).localeCompare(String(vb), 'de');
+          });
+      }
+      function renderTable() {
+          const rows = tableRows();
+          $('tableTitle').textContent = 'Alle Veranstaltungen (' + rows.length + ')';
+          let html = '<thead><tr>' + COLS.map(c => '<th data-key="' + c[0] + '">' + esc(c[1]) +
+                                              (state.sortKey === c[0] ? (state.sortDir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>';
+          for (const e of rows) {
+              const cls = state.selected != null ? (passSel(e) ? 'row-sel' : 'row-dim') : '';
+              html += '<tr class="' + cls + '" data-key="' + esc(keyOf(e)) + '">' + COLS.map(c => {
+                  const v = c[0] === 'Datum' ? (fmtDe(e.Datum) || '–') : (e[c[0]] == null || e[c[0]] === '' ? '–' : e[c[0]]);
+                  return '<td>' + esc(v) + '</td>';
+              }).join('') + '</tr>';
+          }
+          $('table').innerHTML = html + '</tbody>';
+          $('table').querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
+              const key = th.dataset.key;
+              if (state.sortKey === key) state.sortDir *= -1; else { state.sortKey = key; state.sortDir = 1; }
+              renderTable();
+          }));
+          $('table').querySelectorAll('tbody tr').forEach(tr =>
+              tr.addEventListener('click', () => toggleSelect(tr.dataset.key)));
+      }
+      function csvCell(v) {
+          const s = v == null ? '' : String(v);
+          return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }
+      function downloadCsv() {
+          const head = COLS.map(c => c[1]).concat(['Jahr', 'Teilnahmen männlich', 'Teilnahmen weiblich',
+                                                   'Einladungen männlich', 'Einladungen weiblich']);
+          const lines = [head.map(csvCell).join(';')];
+          tableRows().forEach(e => lines.push(
+              COLS.map(c => csvCell(e[c[0]])).concat([e.Jahr, e.TNm, e.TNw, e.Em, e.Ew].map(csvCell)).join(';')));
+          const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'veranstaltungen.csv';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
 
-/* ---- Steuerung ---- */
-function renderStatus() {
-  const sel = state.selected != null ? '<br>Auswahl: ' + esc(state.selected) : '';
-  $('status').innerHTML = 'Veranstaltungen im Filter: ' + BASE.length + sel +
-    '<br>Stand der Daten: ' + esc(DATA.erstellt || '–');
-  $('pageSub').textContent = 'Gliederung: ' + LEVELS[state.level].label +
-    (state.typ !== 'all' ? ' · ' + state.typ : '') + (state.year !== 'all' ? ' · ' + state.year : '');
-}
-function safe(fn) {
-  try { fn(); } catch (e) { console.error(fn.name, e); showError(fn.name + ': ' + e.message); }
-}
-function showError(msg) {
-  const b = $('banner');
-  b.style.display = 'block';
-  b.innerHTML = (b.dataset.err ? b.innerHTML + '<br>' : '') + 'Fehler in ' + esc(msg);
-  b.dataset.err = '1';
-}
-function refresh() {
-  BASE = EV.filter(passBase);
-  SEL = BASE.filter(passSel);
-  [renderKpis, renderMap, renderBars, renderTime, renderMonth, renderPart, renderTable, renderStatus].forEach(safe);
-}
-function toggleSelect(key) {
-  state.selected = state.selected === key ? null : key;
-  refresh();
-}
-function fillSelects() {
-  $('typFilter').innerHTML = '<option value="all">Alle</option>' +
-    typeList().map(t => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('');
-  const yrs = [...new Set(EV.map(e => e.Jahr))].sort((a, b) => b - a);
-  $('yearFilter').innerHTML = '<option value="all">Alle Jahre</option>' +
-    yrs.map(y => '<option value="' + y + '">' + y + '</option>').join('');
-}
-const addBorders = (file, style, z) => fetch(file).then(r => r.json()).then(g => {
-  const pane = 'p' + z;
-  map.createPane(pane); map.getPane(pane).style.zIndex = z;
-  L.geoJSON(g, { pane, interactive:false, style }).addTo(map);
-}).catch(e => console.warn('Grenzen nicht geladen:', file, e));
+      /* ---- Steuerung ---- */
+      function renderStatus() {
+          const sel = state.selected != null ? '<br>Auswahl: ' + esc(state.selected) : '';
+          $('status').innerHTML = 'Veranstaltungen im Filter: ' + BASE.length + sel +
+              '<br>Stand der Daten: ' + esc(DATA.erstellt || '–');
+          $('pageSub').textContent = 'Gliederung: ' + LEVELS[state.level].label +
+              (state.typ !== 'all' ? ' · ' + state.typ : '') + (state.year !== 'all' ? ' · ' + state.year : '');
+      }
+      function showError(msg) {
+          const b = $('banner');
+          b.style.display = 'block';
+          b.innerHTML = (b.dataset.err ? b.innerHTML + '<br>' : '') + 'Fehler in ' + esc(msg);
+          b.dataset.err = '1';
+      }
+      function safe(fn) {
+          try { fn(); } catch (e) { console.error(fn.name, e); showError(fn.name + ': ' + e.message); }
+      }
+      function refresh() {
+          BASE = EV.filter(passBase);
+          SEL = BASE.filter(passSel);
+          [renderKpis, renderMap, renderBars, renderTime, renderMonth, renderPart, renderTable, renderStatus].forEach(safe);
+      }
+      function toggleSelect(key) {
+          state.selected = state.selected === key ? null : key;
+          refresh();
+      }
+      function fillSelects() {
+          $('typFilter').innerHTML = '<option value="all">Alle</option>' +
+              typeList().map(t => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('');
+          const yrs = [...new Set(EV.map(e => e.Jahr))].sort((a, b) => b - a);
+          $('yearFilter').innerHTML = '<option value="all">Alle Jahre</option>' +
+              yrs.map(y => '<option value="' + y + '">' + y + '</option>').join('');
+      }
 
-async function init() {
-  DATA = await loadData();
-  EV = DATA.events.map(e => Object.assign({}, e, {
-    Jahr: Number(e.Jahr), Datum: isDate(e.Datum) ? e.Datum : null
-  }));
-  if (DATA.demo) {
-    $('banner').style.display = 'block';
-    $('banner').innerHTML = 'Demo-Daten (zufällig erzeugt), weil <code>d004/events.json</code> nicht geladen werden konnte. ' +
-      'Starte die Seite über einen Webserver (z. B. <code>python3 -m http.server</code>) oder lege die Datei daneben.';
-  }
-  fillSelects();
-  map = L.map('map');
-  
-// 1. Graue Basiskarte (bleibt wie sie ist)
-L.tileLayer(
-  'https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png',
-  { attribution: '&copy; GeoBasis-DE / BKG 2026 CC BY 4.0', maxZoom: 18 }
-).addTo(map);
+      /* ---- Grenzen: lokale Datei, sonst BKG-WFS (nur Thüringen) ---- */
+      const BORDER_STYLE = { color:'#334155', weight:1.2, fill:false };
+      const WFS_URL = 'https://sgx.geodatenzentrum.de/wfs_vg2500' +
+            '?service=WFS&version=2.0.0&request=GetFeature&typeNames=vg2500_krs' +
+            '&srsName=EPSG:4326&outputFormat=application/json';
 
-// 2. Kreisgrenzen per WFS laden und blau darstellen
-const wfs = 'https://sgx.geodatenzentrum.de/wfs_vg2500' +
-  '?service=WFS&version=2.0.0&request=GetFeature' +
-  '&typeNames=vg2500_krs' +
-  '&srsName=EPSG:4326' +
-  '&outputFormat=application/json';
+      function addGeoJson(g, filter) {
+          const pane = 'borders';
+          if (!map.getPane(pane)) { map.createPane(pane); map.getPane(pane).style.zIndex = 360; }
+          L.geoJSON(g, { pane, interactive:false, style:BORDER_STYLE, filter }).addTo(map);
+      }
+      function addBorders() {
+          fetch('kreise.geojson').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+              .then(g => addGeoJson(g))
+              .catch(() => fetch(WFS_URL).then(r => r.json()).then(g => {
+                  addGeoJson(g, f => String((f.properties || {}).AGS || (f.properties || {}).ags || '').startsWith('16'));
+                  map.attributionControl.addAttribution('Grenzen: &copy; <a href="https://www.bkg.bund.de">BKG</a> ' +
+                                                        '<a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>');
+              }).catch(e => console.warn('Grenzen nicht geladen:', e)));
+      }
 
-fetch(wfs)
-  .then(r => r.json())
-  .then(data => {
-    L.geoJSON(data, {
-      filter: f => String(f.properties.AGS || f.properties.ags || '').startsWith('16'),
-      style: { color: '#0057b8', weight: 2, fillColor: '#3b82f6', fillOpacity: 0.1 }
-    }).addTo(map);
-  })
-  .catch(console.error);
-
-map.setView([50.9, 11.0], 8);
-  layer = L.layerGroup().addTo(map);
-  addBorders('kreise.geojson', { color:'#334155', weight:1.2, fill:false }, 360);
-  window.addEventListener('resize', () => { map.invalidateSize(); safe(renderTime); safe(renderMonth); });
-  $('typFilter').addEventListener('change', e => { state.typ = e.target.value; state.selected = null; refresh(); });
-  $('yearFilter').addEventListener('change', e => { state.year = e.target.value; state.selected = null; refresh(); });
-  $('level').addEventListener('change', e => { state.level = e.target.value; state.selected = null; refresh(); });
-  $('tableSearch').addEventListener('input', () => safe(renderTable));
-  $('dl').addEventListener('click', downloadCsv);
-  $('resetSel').addEventListener('click', () => { state.selected = null; refresh(); });
-  map.invalidateSize();
-  refresh();
-  setTimeout(() => { map.invalidateSize(); mapFitted = false; safe(renderMap); safe(renderTime); safe(renderMonth); }, 200);
-}
-init();
-</script>
-</body>
+      async function init() {
+          DATA = await loadData();
+          EV = DATA.events.map(e => Object.assign({}, e, {
+              Jahr: Number(e.Jahr), Datum: isDate(e.Datum) ? e.Datum : null
+          }));
+          if (DATA.demo) {
+              $('banner').style.display = 'block';
+              $('banner').innerHTML = 'Demo-Daten (zufällig erzeugt), weil <code>events.json</code> nicht geladen werden konnte. ' +
+                  'Starte die Seite über einen Webserver (z. B. <code>python3 -m http.server</code>) oder lege die Datei daneben.';
+          }
+          fillSelects();
+          map = L.map('map');
+          L.tileLayer(
+              'https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_grau/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png',
+              { attribution:'&copy; <a href="https://www.bkg.bund.de">BKG</a> ' +
+                '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> | &copy; GeoBasis-DE / BKG 2026',
+                maxZoom:18 }
+          ).addTo(map);
+          map.setView([50.9, 11.0], 8);
+          layer = L.layerGroup().addTo(map);
+          addBorders();
+          window.addEventListener('resize', () => { map.invalidateSize(); safe(renderTime); safe(renderMonth); });
+          $('typFilter').addEventListener('change', e => { state.typ = e.target.value; state.selected = null; refresh(); });
+          $('yearFilter').addEventListener('change', e => { state.year = e.target.value; state.selected = null; refresh(); });
+          $('level').addEventListener('change', e => { state.level = e.target.value; state.selected = null; refresh(); });
+          $('tableSearch').addEventListener('input', () => safe(renderTable));
+          $('dl').addEventListener('click', downloadCsv);
+          $('resetSel').addEventListener('click', () => { state.selected = null; refresh(); });
+          map.invalidateSize();
+          refresh();
+          setTimeout(() => { map.invalidateSize(); mapFitted = false; safe(renderMap); safe(renderTime); safe(renderMonth); }, 200);
+      }
+      init();
+      </script>
+  </body>
 </html>
