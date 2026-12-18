@@ -65,6 +65,7 @@
   th { position:sticky; top:0; background:#f1f5f9; cursor:pointer; white-space:normal; vertical-align:bottom; }
   tr.row-sel td { background:#ffedd5; }
   tr.row-dim td { color:#94a3b8; }
+  tr.row-unexp td:first-child { color:#7c3aed; font-weight:600; }
   tbody tr { cursor:pointer; }
   tbody tr:hover td { background:#f8fafc; }
   @media (max-width:1000px) {
@@ -97,6 +98,8 @@
       <div class="kpi"><b id="kKids">–</b><span>auswertbare Fälle</span></div>
       <div class="kpi"><b id="kKidsExp">–</b><span id="kKidsExpLbl">Fälle erwartet</span></div>
       <div class="kpi"><b id="kCov">–</b><span>Abdeckung (Fälle)</span></div>
+      <div class="kpi" style="background:#ede9fe"><b id="kUnexp">–</b><span>Schulen nicht erwartet (Schulnummer unbekannt)</span></div>
+      <div class="kpi" style="background:#ede9fe"><b id="kUnexpKids">–</b><span>Fälle dieser Schulen (erfasst)</span></div>
     </div>
 
     <label for="level">Gliederungsebene</label>
@@ -113,12 +116,19 @@
       <option value="share">Anteil an erwarteten Schulen (%)</option>
     </select>
 
-    <label for="statusFilter">Status (Karte, Zeitverlauf, Wochentage)</label>
+    <label for="statusFilter">Status (Karte, Balken, Tabelle, Zeit, Wochentage)</label>
     <select id="statusFilter">
       <option value="all">Alle</option>
       <option value="pending">Noch nicht erfasst</option>
       <option value="done">Prüfung durchlaufen</option>
       <option value="check">in Prüfung</option>
+    </select>
+
+    <label for="unexpFilter">Nicht erwartete Schulen</label>
+    <select id="unexpFilter">
+      <option value="incl">einbeziehen</option>
+      <option value="only">nur diese anzeigen</option>
+      <option value="hide">ausblenden</option>
     </select>
 
     <div class="checkbox"><input type="checkbox" id="onlySel"><label for="onlySel">Tabelle auf Auswahl beschränken</label></div>
@@ -132,6 +142,7 @@
         <li><b>Erfasste Schulen:</b> Schulnummern mit mindestens einer eingegangenen Datei.</li>
         <li><b>in Prüfung:</b> Eine Schule gilt als „in Prüfung“, sobald mindestens eine ihrer eingegangenen Dateien die Vorabprüfung noch nicht durchlief oder Rückfragen notwendig sind.</li>
         <li><b>Prüfung durchlaufen:</b> Schulen, deren eingegangene Dateien alle eine Vorabprüfung erfolgreich durchliefen.</li>
+        <li><b>Nicht erwartete Schulen:</b> Schulnummern mit eingegangenen Dateien, die nicht in der Vorabstatistik stehen (z. B. Tippfehler oder fehlende Nummernwechsel). Sie zählen nicht zu „erwartet“, „Anteil erfasst“ oder „Abdeckung“, ihre Dateien und Fälle erscheinen aber in Tabelle, Zeitverlauf und Wochentagen. Ort, Kreis und Schulamt sind unbekannt.</li>
         <li><b>Erfasste Dateien:</b> verschiedene Dateinamen je Schule, summiert.</li>
         <li><b>Fälle erwartet:</b> Schülerzahl je Schule laut Vorabstatistik 0V3<span id="vorabNote"></span>.</li>
         <li><b>Abdeckung:</b> erfasste Fälle ÷ erwartete Fälle, nur für Schulen mit bekannter Erwartung. Werte über 100 % sind möglich.</li>
@@ -195,9 +206,9 @@ const LEVELS = {
   schulamt: { label:'Schulamt', key: r => r.schulamt || 'unbekannt',  name: r => r.schulamt || 'unbekannt' },
   kreis:    { label:'Kreis',    key: r => r.kreis || 'unbekannt',     name: r => r.kreis || 'unbekannt' },
   land:     { label:'Land',     key: r => 'Thüringen',                name: r => 'Thüringen' },
-  schule:   { label:'Schule',   key: r => String(r.school_key),       name: r => (r.school_name || r.school_key) + ' (' + r.school_key + ')' }
+  schule:   { label:'Schule',   key: r => String(r.school_key),       name: r => (r.unerwartet ? '⚠ ' + (r.school_name || 'nicht erwartet') : (r.school_name || r.school_key)) + ' (' + r.school_key + ')' }
 };
-const SORT_KEYS = ['label','n','rec','check','pending','quote','files','filesChk','kidsAll','exp','cov','kids'];
+const SORT_KEYS = ['label','n','rec','check','pending','unexp','quote','files','filesChk','kidsAll','exp','cov','kids','quoteOk'];
 
 // Datei gilt nur dann als "Prüfung durchlaufen", wenn ihr Status genau "done" ist.
 function fileStatus(s) { return String(s == null ? '' : s).trim() === 'done' ? 'done' : 'check'; }
@@ -243,8 +254,8 @@ function makeDemo() {
 }
 
 const $ = id => document.getElementById(id);
-let DATA, ROWS = [], FILES = [], SCHOOL = {}, map, layer, groups = [], mapFitted = false, VORAB = '';
-const state = { level:'schulamt', mode:'count', statusFilter:'all', selected:null, sortKey:'quote', sortDir:-1, timeMode:'day' };
+let DATA, ALLROWS = [], ROWS = [], FILES = [], SCHOOL = {}, map, layer, groups = [], mapFitted = false, VORAB = '';
+const state = { level:'schulamt', mode:'count', statusFilter:'all', selected:null, sortKey:'quote', sortDir:-1, timeMode:'day', unexp:'incl' };
 
 async function loadData() {
   try {
@@ -284,6 +295,7 @@ function deriveCounts() {
       r._chk = r.dateien_pruefen || 0;
       r._s = rowStatus(r.status);
     }
+    r._u = r.unerwartet === true;
     const e = Number(r.erwartete_faelle);
     r._exp = r.erwartete_faelle != null && isFinite(e) && e > 0 ? e : null;
     r._kids = r.kinder_erfasst || 0;
@@ -293,18 +305,21 @@ function deriveCounts() {
 function aggregate() {
   const L = LEVELS[state.level], m = new Map();
   for (const r of ROWS) {
-    const k = L.key(r);
+    const k = L.key(r), sp = statusPass(r);
     let g = m.get(k);
     if (!g) { g = { key:k, label:L.name(r), n:0, pending:0, done:0, check:0, files:0, filesChk:0, kids:0, kidsAll:0,
-                    exp:0, kidsExp:0, noExp:0, latS:0, lonS:0, c:0 }; m.set(k, g); }
-    g.n++; g[r._s]++;
+                    exp:0, kidsExp:0, noExp:0, unexp:0, u:true, latS:0, lonS:0, c:0 }; m.set(k, g); }
+    if (!r._u) { g.n++; g.u = false; }
+    if (!sp) continue;
+    if (r._u) g.unexp++; else g[r._s]++;
     g.files += r._files; g.filesChk += r._chk;
     g.kids += r.kinder_auswertbar || 0; g.kidsAll += r._kids;
-    if (r._exp != null) { g.exp += r._exp; g.kidsExp += r._kids; } else g.noExp++;
+    if (r._exp != null) { g.exp += r._exp; g.kidsExp += r._kids; } else if (!r._u) g.noExp++;
     if (r.lat != null && r.lon != null) { g.latS += r.lat; g.lonS += r.lon; g.c++; }
   }
   return [...m.values()].map(g => Object.assign(g, {
     rec: g.done + g.check, quote: g.n ? (g.done + g.check) / g.n : null,
+    quoteOk: g.kidsAll > 0 ? g.kids / g.kidsAll : null,
     cov: g.exp > 0 ? g.kidsExp / g.exp : null,
     lat: g.c ? g.latS / g.c : null, lon: g.c ? g.lonS / g.c : null }));
 }
@@ -313,10 +328,13 @@ function statusPass(r) { return state.statusFilter === 'all' || r._s === state.s
 function selLabel() { const g = groups.find(x => x.key === state.selected); return g ? g.label : state.selected; }
 
 function renderKpis() {
-  const exp = ROWS.length, rec = ROWS.filter(r => r._s !== 'pending').length;
+  const EXPR = ROWS.filter(r => !r._u), UN = ROWS.filter(r => r._u);
+  const exp = EXPR.length, rec = EXPR.filter(r => r._s !== 'pending').length;
+  $('kUnexp').textContent = fmtInt(UN.length);
+  $('kUnexpKids').textContent = fmtInt(UN.reduce((s, r) => s + r._kids, 0));
   $('kExp').textContent = fmtInt(exp);
     $('kRec').textContent = fmtInt(rec) + ' (' + fmtPct(exp ? rec / exp : null) + ')';
-    $('kChk').textContent = fmtInt(ROWS.filter(r => r._s === 'check').length);
+    $('kChk').textContent = fmtInt(EXPR.filter(r => r._s === 'check').length);
     $('kFiles').textContent = fmtInt(ROWS.reduce((s, r) => s + r._files, 0));
     $('kFilesChk').textContent = fmtInt(ROWS.reduce((s, r) => s + r._chk, 0));
   $('kKids').textContent = fmtInt(ROWS.reduce((s, r) => s + (r.kinder_auswertbar || 0), 0));
@@ -336,10 +354,10 @@ function renderMap() {
     if (r.lat == null || r.lon == null || !statusPass(r)) continue;
     const act = rowActive(r), s = STATUS[r._s];
     const m = L.circleMarker([r.lat, r.lon], {
-      radius: r._s === 'pending' ? 5 : 7, color:'#334155', weight:1,
+      radius: r._s === 'pending' ? 5 : 7, color: r._u ? '#7c3aed' : '#334155', weight: r._u ? 3 : 1,
       fillColor:s.color, fillOpacity: sel ? (act ? 0.95 : 0.1) : 0.85, opacity: sel && !act ? 0.2 : 1 });
     m.bindTooltip('<b>' + esc(r.school_name) + '</b> (' + esc(r.school_key) + ')<br>' + esc(r.ort) + ', ' + esc(r.kreis) +
-      '<br>' + esc(r.schulamt) + '<br>Status: <b>' + s.label + '</b>' +
+      '<br>' + esc(r.schulamt) + (r._u ? '<br><b style="color:#7c3aed">nicht erwartet (nicht in Vorabstatistik)</b>' : '') + '<br>Status: <b>' + s.label + '</b>' +
       '<br>Fälle erwartet: ' + fmtInt(r._exp) +
       (r._s !== 'pending' ? '<br>Dateien: ' + fmtInt(r._files) + ' (in Prüfung: ' + fmtInt(r._chk) + ')' +
         (r.einreiche_datum ? '<br>Einreichedatum: ' + esc(r.einreiche_datum) : '') +
@@ -349,7 +367,10 @@ function renderMap() {
     m.addTo(layer); pts.push([r.lat, r.lon]);
   }
   if (!mapFitted && pts.length) { map.fitBounds(pts, { padding:[30,30], maxZoom:11 }); mapFitted = true; }
-  $('mapLegend').innerHTML = ORDER.map(k => '<span><i style="background:' + STATUS[k].color + '"></i>' + STATUS[k].label + '</span>').join('');
+  const noXY = ROWS.filter(r => r.lat == null || r.lon == null).length;
+  $('mapLegend').innerHTML = ORDER.map(k => '<span><i style="background:' + STATUS[k].color + '"></i>' + STATUS[k].label + '</span>').join('') +
+    '<span><i style="background:#fff;border:3px solid #7c3aed"></i>nicht erwartet</span>' +
+    (noXY ? '<span style="color:#b45309">' + noXY + ' Schule(n) ohne Koordinaten nicht auf der Karte</span>' : '');
 }
 
 const BW = { W:600, ml:170, mr:150, rowH:26, mt:8, mb:26 };
@@ -372,7 +393,7 @@ function renderBars() {
            '<text x="' + x(t) + '" y="' + (H - 10) + '" text-anchor="middle">' + lab + '</text>';
   });
   data.forEach((g, i) => {
-    const y = mt + i * rowH, tot = share ? g.n : maxN;
+    const y = mt + i * rowH, tot = (share ? g.n : maxN) || 1;
     svg += '<g class="bargrp" data-key="' + esc(g.key) + '"><rect class="bg" x="0" y="' + y + '" width="' + W + '" height="' + rowH + '" fill="' + (state.selected === g.key ? '#ffedd5' : 'transparent') + '"/>' + rowLabel(g, y);
     let cum = 0;
     ORDER.forEach(k => {
@@ -382,7 +403,7 @@ function renderBars() {
       cum += w;
     });
     svg += '<text x="' + (ml + pw + 6) + '" y="' + (y + 12) + '">' + g.rec + '/' + g.n + ' Schulen (' + Math.round(100 * (g.quote || 0)) + ' %)</text>' +
-           '<text x="' + (ml + pw + 6) + '" y="' + (y + 23) + '" style="fill:#64748b;font-size:10px">' + fmtInt(g.files) + ' Dateien, ' + fmtInt(g.filesChk) + ' in Prüfung</text></g>';
+           '<text x="' + (ml + pw + 6) + '" y="' + (y + 23) + '" style="fill:#64748b;font-size:10px">' + fmtInt(g.files) + ' Dateien, ' + fmtInt(g.filesChk) + ' in Prüfung' + (g.unexp ? ' · ' + g.unexp + ' nicht erwartet' : '') + '</text></g>';
   });
   $('bars').innerHTML = svg + '</svg>';
   $('bars').querySelectorAll('.bargrp').forEach(el => el.addEventListener('click', () => toggleSelect(el.dataset.key)));
@@ -415,7 +436,7 @@ function renderCover() {
   });
   $('cover').innerHTML = svg + '</svg>';
   $('cover').querySelectorAll('.bargrp').forEach(el => el.addEventListener('click', () => toggleSelect(el.dataset.key)));
-  const noExp = ROWS.filter(r => r._exp == null).length;
+  const noExp = ROWS.filter(r => r._exp == null && !r._u).length;
   $('covLegend').innerHTML = '<span><i style="background:' + COV_COLOR + '"></i>Abdeckung (Balken bei 100 % gekappt)</span>' +
     (VORAB ? '<span style="color:#64748b">Erwartung: Vorabstatistik 0V3, Stand ' + VORAB + '</span>' : '') +
     (noExp ? '<span style="color:#b45309">' + noExp + ' Schule(n) ohne erwartete Fälle, nicht eingerechnet</span>' : '');
@@ -523,12 +544,13 @@ function renderTable() {
   $('tableTitle').textContent = 'Tabelle – ' + LEVELS[state.level].label;
   const cols = [
     ['label','Gruppe',''], ['n','Schulen erwartet',''], ['rec','Schulen erfasst','Mindestens eine eingegangene Datei'],
-    ['check','Schulen in Prüfung','Mindestens eine Datei hat die Vorabprüfung noch nicht durchlaufen oder Rückfragen sind notwendig'], ['pending','Noch nicht erfasst',''],
+    ['check','Schulen in Prüfung','Mindestens eine Datei hat die Vorabprüfung noch nicht durchlaufen oder Rückfragen sind notwendig'], ['pending','Noch nicht erfasst',''], ['unexp','Nicht erwartet','Schulen mit Dateien, deren Schulnummer nicht in der Vorabstatistik steht (zählen nicht zu „erwartet“)'],
     ['quote','Anteil erfasst','Schulen erfasst ÷ erwartet'],
     ['files','Dateien erfasst','Verschiedene Dateinamen'], ['filesChk','Dateien in Prüfung','Vorabprüfung noch nicht durchlaufen oder Rückfragen notwendig'],
     ['kidsAll','Fälle erfasst',''], ['exp','Fälle erwartet','Schüler laut Vorabstatistik 0V3' + (VORAB ? ' (Stand ' + VORAB + ')' : '')],
     ['cov','Abdeckung','Fälle erfasst ÷ Fälle erwartet, nur Schulen mit bekannter Erwartung'],
-    ['kids','Fälle auswertbar','Geschlecht + Alter bekannt, mindestens 1 Motorik-Testwert']
+    ['kids','Fälle auswertbar','Geschlecht + Alter bekannt, mindestens 1 Motorik-Testwert'],
+    ['quoteOk','Anteil auswertbar','Fälle auswertbar ÷ Fälle erfasst']
   ];
   let rows = groups.slice();
   if ($('onlySel').checked && state.selected != null) rows = rows.filter(g => g.key === state.selected);
@@ -542,12 +564,12 @@ function renderTable() {
   });
   let html = '<thead><tr>' + cols.map(c => '<th data-key="' + c[0] + '" title="' + esc(c[2]) + '">' + esc(c[1]) + (k === c[0] ? (state.sortDir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr></thead><tbody>';
   for (const g of rows) {
-    const cls = state.selected != null ? (g.key === state.selected ? 'row-sel' : 'row-dim') : '';
+    const cls = (state.selected != null ? (g.key === state.selected ? 'row-sel' : 'row-dim') : '') + (g.unexp && g.u ? ' row-unexp' : '');
     html += '<tr class="' + cls + '" data-key="' + esc(g.key) + '"><td>' + esc(g.label) + '</td><td>' + fmtInt(g.n) + '</td><td>' + fmtInt(g.rec) +
-      '</td><td>' + fmtInt(g.check) + '</td><td>' + fmtInt(g.pending) + '</td><td>' + fmtPct(g.quote) +
+      '</td><td>' + fmtInt(g.check) + '</td><td>' + fmtInt(g.pending) + '</td><td>' + (g.unexp ? fmtInt(g.unexp) : '–') + '</td><td>' + fmtPct(g.quote) +
       '</td><td>' + fmtInt(g.files) + '</td><td>' + fmtInt(g.filesChk) +
       '</td><td>' + fmtInt(g.kidsAll) + '</td><td>' + (g.exp > 0 ? fmtInt(g.exp) : '–') + '</td><td>' + fmtPct(g.cov) +
-      '</td><td>' + fmtInt(g.kids) + '</td></tr>';
+      '</td><td>' + fmtInt(g.kids) + '</td><td>' + fmtPct(g.quoteOk) + '</td></tr>';
   }
   html += '</tbody>';
   if (!rows.length) html += '<tfoot><tr><td colspan="' + cols.length + '">Keine Gruppe gefunden</td></tr></tfoot>';
@@ -588,10 +610,11 @@ function applyConfig() {
   state.mode         = pick(D.mode,          ['count', 'share'],                  state.mode);
   state.statusFilter = pick(D.status_filter, ['all', 'pending', 'done', 'check'], state.statusFilter);
   state.timeMode     = pick(D.time_mode,     ['cum', 'day'],                      state.timeMode);
+  state.unexp        = pick(D.unexp_filter,  ['incl', 'only', 'hide'],            state.unexp);
   state.sortKey      = pick(D.sort_key,      SORT_KEYS,                           state.sortKey);
   state.sortDir      = D.sort_dir === 'asc' ? 1 : (D.sort_dir === 'desc' ? -1 : state.sortDir);
   $('level').value = state.level; $('mode').value = state.mode;
-  $('statusFilter').value = state.statusFilter; $('timeMode').value = state.timeMode;
+  $('statusFilter').value = state.statusFilter; $('unexpFilter').value = state.unexp; $('timeMode').value = state.timeMode;
 }
 
   const addBorders = (file, style, z) => fetch(file).then(r => r.json()).then(g => {
@@ -599,18 +622,23 @@ function applyConfig() {
       L.geoJSON(g, { pane, interactive:false, style }).addTo(map);
   }).catch(e => console.warn('Grenzen nicht geladen:', file, e));
 
+  function applyRowFilter() {
+      ROWS = ALLROWS.filter(r => state.unexp === 'incl' || (state.unexp === 'only') === r.unerwartet);
+      SCHOOL = {}; ROWS.forEach(r => { SCHOOL[r.school_key] = r; });
+      deriveCounts();
+  }
+
   async function init() {
       DATA = await loadData();
       VORAB = fmtDe(DATA.vorab_stand);
       $('vorabNote').textContent = VORAB ? ' (Stand ' + VORAB + ')' : '';
-      ROWS = DATA.rows.map(r => Object.assign({}, r));
-      ROWS.forEach(r => { SCHOOL[r.school_key] = r; });
-      deriveCounts();
+      ALLROWS = DATA.rows.map(r => Object.assign({}, r, { unerwartet: r.unerwartet === true }));
       applyConfig();
+      applyRowFilter();
       if (DATA.demo) {
           $('banner').style.display = 'block';
           $('banner').innerHTML = 'Demo-Daten (zufällig erzeugt), weil <code>schulen_status.json</code> nicht geladen werden konnte. Starte die Seite über einen Webserver (z. B. <code>python3 -m http.server</code>) oder lege die Datei daneben.';
-      } else if (!ROWS.some(r => r.erwartete_faelle != null)) {
+      } else if (!ALLROWS.some(r => r.erwartete_faelle != null)) {
           $('banner').style.display = 'block';
           $('banner').innerHTML = 'Das Feld <code>erwartete_faelle</code> fehlt in der JSON: Abdeckung kann nicht berechnet werden.';
       }
@@ -623,8 +651,9 @@ function applyConfig() {
       window.addEventListener('resize', () => { map.invalidateSize(); safe(renderTime); safe(renderWeekday); });
       $('level').addEventListener('change', e => { state.level = e.target.value; recompute(false); });
       $('mode').addEventListener('change', e => { state.mode = e.target.value; safe(renderBars); });
-      $('statusFilter').addEventListener('change', e => { state.statusFilter = e.target.value; safe(renderMap); safe(renderTime); safe(renderWeekday); });
+      $('statusFilter').addEventListener('change', e => { state.statusFilter = e.target.value; recompute(false); });
       $('timeMode').addEventListener('change', e => { state.timeMode = e.target.value; safe(renderTime); });
+      $('unexpFilter').addEventListener('change', e => { state.unexp = e.target.value; applyRowFilter(); recompute(true); });
       $('onlySel').addEventListener('change', () => safe(renderTable));
       $('tableSearch').addEventListener('input', () => safe(renderTable));
       $('resetSel').addEventListener('click', () => { state.selected = null; refresh(); });
